@@ -60,6 +60,8 @@ td button{border:0;background:none;color:var(--g);font:inherit;font-weight:600;c
 td button.del{color:var(--warn)}
 .empty{text-align:center;color:var(--mut);padding:26px 0}
 .hide{display:none}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 12px;font-size:13px;white-space:nowrap}
+#tip b{display:block}
 </style>
 </head>
 <body>
@@ -96,6 +98,8 @@ td button.del{color:var(--warn)}
   </div>
 </section>
 </div>
+
+<div id="tip" class="hide" role="tooltip"></div>
 
 <script>
 const KA=[507,508,509,510];
@@ -162,6 +166,7 @@ function line(ds){
   [[N,"var(--g)"],[T,"var(--g2)"]].forEach(([a,c])=>{
     const p=a.map((v,i)=>`${X(i)},${Y(v)}`).join(" ");
     o+=`<polyline points="${p}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`+a.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${c}"/>`).join("")});
+  ds.forEach((d,i)=>[N[i],T[i]].forEach(v=>o+=`<circle cx="${X(i)}" cy="${Y(v)}" r="9" fill="transparent" data-d="${d}" style="cursor:pointer"/>`));
   const step=Math.ceil(ds.length/Math.max(2,Math.floor(W/75)));
   ds.forEach((d,i)=>{if(i%step===0||i===ds.length-1)o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${sd(d)}</text>`});
   return o+"</svg>"}
@@ -177,6 +182,20 @@ function render(){
   $("#c1").innerHTML=has?bars(ds):em;$("#c2").innerHTML=has?line(ds):em;
   const all=(custom()?ds.slice():Object.keys(D).sort()).reverse();
   $("#tbl").innerHTML=all.length?`<table><thead><tr><th>Tanggal</th>${KA.map(k=>`<th>KA ${k} (naik/turun)</th>`).join("")}<th>Total naik</th><th>Total turun</th><th></th></tr></thead><tbody>`+all.map(d=>`<tr><td>${fd(d)}</td>${KA.map(k=>`<td>${(D[d][k]||{}).n||0} / ${(D[d][k]||{}).t||0}</td>`).join("")}<td>${fmt(tot(D[d],"n"))}</td><td>${fmt(tot(D[d],"t"))}</td><td><button onclick="ed('${d}')">Ubah</button><button class="del" onclick="rm('${d}')" data-d="${d}">Hapus</button></td></tr>`).join("")+"</tbody></table>":`<div class="empty">${custom()?"Tidak ada data pada tanggal tersebut.":"Belum ada riwayat."}</div>`}
+
+const hideTip=()=>$("#tip").classList.add("hide");
+function showTip(e){
+  const c=e.target.closest("circle[data-d]");if(!c){hideTip();return}
+  const d=c.dataset.d,t=$("#tip");
+  t.innerHTML=`<b>${fd(d)}</b>Naik: ${fmt(tot(D[d],"n"))} penumpang<br>Turun: ${fmt(tot(D[d],"t"))} penumpang`;
+  t.classList.remove("hide");
+  const r=c.getBoundingClientRect(),x=r.left+r.width/2-t.offsetWidth/2,y=r.top-t.offsetHeight-6;
+  t.style.left=Math.max(8,Math.min(x,document.documentElement.clientWidth-t.offsetWidth-8))+"px";
+  t.style.top=(y<8?r.bottom+6:y)+"px";
+}
+document.addEventListener("pointerover",showTip);
+document.addEventListener("pointerdown",showTip);
+addEventListener("scroll",hideTip,{passive:true});
 
 window.ed=d=>{$("#dt").value=d;show("I")};
 window.rm=d=>{const b=document.querySelector(`button[data-d="${d}"]`);
