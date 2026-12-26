@@ -35,6 +35,11 @@ h1 span{color:var(--mut)}
 label{font-weight:600;font-size:13px;display:block;margin-bottom:4px}
 input[type=date],input[type=number]{width:100%;font:inherit;color:var(--ink);background:var(--soft);border:1.5px solid transparent;border-radius:14px;padding:11px 14px}
 input:focus,button:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;margin:0 0 14px}
+.filter .seg{margin:0}
+.dr{display:flex;flex-wrap:wrap;gap:10px}
+.dr div{width:160px}
+.dr input[type=date]{background:var(--card);border-color:var(--line);padding:7px 12px}
 .trains{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:14px 0}
 .train{background:var(--soft);border-radius:18px;padding:14px}
 .train h3{margin:0 0 10px;font-size:16px;color:var(--g)}
@@ -65,7 +70,13 @@ td button.del{color:var(--warn)}
 
 <section id="vD">
   <h1>Penumpang <span>KA 507 – 510</span></h1>
-  <div class="seg" id="rng"><button data-r="1">Hari ini</button><button data-r="3">3 hari</button><button data-r="7" class="on">7 hari</button><button data-r="30">30 hari</button><button data-r="0">Semua</button></div>
+  <div class="filter">
+    <div class="seg" id="rng"><button data-r="1">Hari ini</button><button data-r="3">3 hari</button><button data-r="7" class="on">7 hari</button><button data-r="30">30 hari</button><button data-r="0">Semua</button></div>
+    <div class="dr">
+      <div><label for="from">Dari tanggal</label><input type="date" id="from"></div>
+      <div><label for="to">Sampai tanggal</label><input type="date" id="to"></div>
+    </div>
+  </div>
   <div class="grid kpis" id="kpis"></div>
   <div class="grid two" style="margin-top:14px">
     <div class="card"><h2>Naik dan turun per KA</h2><p class="sub">Total penumpang pada periode terpilih</p><div id="c1"></div><div class="leg"><span><i style="background:var(--g)"></i>Naik</span><span><i style="background:var(--g2)"></i>Turun</span></div></div>
@@ -124,9 +135,12 @@ $("#save").onclick=()=>{
 };
 function show(v){$("#vD").classList.toggle("hide",v!=="D");$("#vI").classList.toggle("hide",v!=="I");$("#tD").classList.toggle("on",v==="D");$("#tI").classList.toggle("on",v==="I");if(v==="I")fill()}
 $("#tD").onclick=()=>show("D");$("#tI").onclick=()=>show("I");
-$("#rng").onclick=e=>{const b=e.target.closest("button");if(!b)return;range=+b.dataset.r;[...$("#rng").children].forEach(x=>x.classList.toggle("on",x===b));render()};
+$("#rng").onclick=e=>{const b=e.target.closest("button");if(!b)return;range=+b.dataset.r;$("#from").value=$("#to").value="";[...$("#rng").children].forEach(x=>x.classList.toggle("on",x===b));render()};
 
-function dates(){let ds=Object.keys(D).sort();if(range){const c=new Date();c.setDate(c.getDate()-(range-1));const cut=new Date(c-c.getTimezoneOffset()*6e4).toISOString().slice(0,10);ds=ds.filter(d=>d>=cut)}return ds}
+// Rentang tanggal manual lebih diutamakan daripada tombol periode
+function custom(){let a=$("#from").value,b=$("#to").value;if(a&&b&&a>b)[a,b]=[b,a];return a||b?{a,b}:null}
+$("#from").onchange=$("#to").onchange=()=>{const on=!!custom();if(!on)range=7;[...$("#rng").children].forEach(x=>x.classList.toggle("on",!on&&+x.dataset.r===range));render()};
+function dates(){let ds=Object.keys(D).sort();const f=custom();if(f)return ds.filter(d=>(!f.a||d>=f.a)&&(!f.b||d<=f.b));if(range){const c=new Date();c.setDate(c.getDate()-(range-1));const cut=new Date(c-c.getTimezoneOffset()*6e4).toISOString().slice(0,10);ds=ds.filter(d=>d>=cut)}return ds}
 function tot(r,f){return KA.reduce((s,k)=>s+((r[k]||{})[f]||0),0)}
 
 function bars(ds){
@@ -160,8 +174,8 @@ function render(){
   <div class="card kpi"><p class="sub">Rata-rata turun per hari</p><b>${has?fmt(Math.round(tt/ds.length)):0}</b></div>`;
   const em=Object.keys(D).length?`<div class="empty">Tidak ada data pada periode ini. Pilih periode lain atau isi data di tab Input harian.</div>`:`<div class="empty">Belum ada data. Buka tab Input harian untuk mengisi penumpang naik dan turun.</div>`;
   $("#c1").innerHTML=has?bars(ds):em;$("#c2").innerHTML=has?line(ds):em;
-  const all=Object.keys(D).sort().reverse();
-  $("#tbl").innerHTML=all.length?`<table><thead><tr><th>Tanggal</th>${KA.map(k=>`<th>KA ${k} (naik/turun)</th>`).join("")}<th>Total naik</th><th>Total turun</th><th></th></tr></thead><tbody>`+all.map(d=>`<tr><td>${fd(d)}</td>${KA.map(k=>`<td>${(D[d][k]||{}).n||0} / ${(D[d][k]||{}).t||0}</td>`).join("")}<td>${fmt(tot(D[d],"n"))}</td><td>${fmt(tot(D[d],"t"))}</td><td><button onclick="ed('${d}')">Ubah</button><button class="del" onclick="rm('${d}')" data-d="${d}">Hapus</button></td></tr>`).join("")+"</tbody></table>":`<div class="empty">Belum ada riwayat.</div>`}
+  const all=(custom()?ds.slice():Object.keys(D).sort()).reverse();
+  $("#tbl").innerHTML=all.length?`<table><thead><tr><th>Tanggal</th>${KA.map(k=>`<th>KA ${k} (naik/turun)</th>`).join("")}<th>Total naik</th><th>Total turun</th><th></th></tr></thead><tbody>`+all.map(d=>`<tr><td>${fd(d)}</td>${KA.map(k=>`<td>${(D[d][k]||{}).n||0} / ${(D[d][k]||{}).t||0}</td>`).join("")}<td>${fmt(tot(D[d],"n"))}</td><td>${fmt(tot(D[d],"t"))}</td><td><button onclick="ed('${d}')">Ubah</button><button class="del" onclick="rm('${d}')" data-d="${d}">Hapus</button></td></tr>`).join("")+"</tbody></table>":`<div class="empty">${custom()?"Tidak ada data pada tanggal tersebut.":"Belum ada riwayat."}</div>`}
 
 window.ed=d=>{$("#dt").value=d;show("I")};
 window.rm=d=>{const b=document.querySelector(`button[data-d="${d}"]`);
